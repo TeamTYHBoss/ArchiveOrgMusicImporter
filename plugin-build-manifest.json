@@ -1,0 +1,12 @@
+{
+  "guid": "8c7d6f62-8f9d-4df4-9b18-4f9d90bbdf2a",
+  "name": "Archive.org Music Importer",
+  "description": "Search Archive.org and import album tracks as STRM files.",
+  "overview": "Internet Archive album search and STRM music importer for Jellyfin 12.4.",
+  "owner": "Community",
+  "category": "General",
+  "version": "1.0.0.0",
+  "targetAbi": "12.4.0.0",
+  "framework": "net10.0",
+  "autoUpdate": false
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archive.org Music Importer</title>
+<style>
+.page{max-width:1000px;margin:24px auto;padding:0 18px}.field{display:block;margin:16px 0}.field input{display:block;width:100%;max-width:680px;box-sizing:border-box;margin-top:6px;padding:10px}.buttons{display:flex;gap:8px;flex-wrap:wrap}button{padding:9px 16px;cursor:pointer}.result{border:1px solid #555;border-radius:6px;padding:14px;margin:12px 0}.muted{opacity:.75}.status{white-space:pre-wrap;margin:12px 0}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Archive.org Music Importer</h1>
+<p>Search Internet Archive audio items and import albums as remote STRM tracks. No audio files are downloaded.</p>
+<section>
+<h2>Settings</h2>
+<label class="field">Music destination folder
+<input id="musicRoot" type="text" placeholder="/media/music/Archive.org or D:\\Music\\Archive.org"></label>
+<label class="field"><input id="artwork" type="checkbox"> Save Archive.org item artwork as folder.jpg</label>
+<label class="field">HTTP User-Agent
+<input id="userAgent" type="text" value="Jellyfin-ArchiveOrgMusicImporter/1.0"></label>
+<button id="save">Save settings</button>
+<p class="muted">The folder must be writable by the Jellyfin service and included in a Jellyfin music library.</p>
+</section>
+<hr>
+<section>
+<h2>Search Archive.org</h2>
+<div class="buttons"><input id="query" type="search" placeholder="Artist, album or keyword" style="flex:1;min-width:240px;padding:10px"><button id="search">Search</button></div>
+<div id="results"></div>
+</section>
+<div id="status" class="status" role="status"></div>
+</div>
+<script>
+(function(){
+ const api='/ArchiveOrgMusic';
+ const status=document.getElementById('status');
+ async function call(path,options={}){
+  const response=await ApiClient.ajax({url:ApiClient.getUrl(api+path),type:options.method||'GET',data:options.body||undefined,contentType:'application/json',dataType:'json'});
+  return response;
+ }
+ async function load(){try{const c=await call('/Configuration');document.getElementById('musicRoot').value=c.musicRootPath||'';document.getElementById('artwork').checked=!!c.downloadArtwork;document.getElementById('userAgent').value=c.userAgent||'Jellyfin-ArchiveOrgMusicImporter/1.0';}catch(e){status.textContent='Could not load settings: '+e;}}
+ document.getElementById('save').onclick=async()=>{try{await call('/Configuration',{method:'POST',body:JSON.stringify({musicRootPath:document.getElementById('musicRoot').value,downloadArtwork:document.getElementById('artwork').checked,userAgent:document.getElementById('userAgent').value})});status.textContent='Settings saved.';}catch(e){status.textContent='Save failed: '+e;}};
+ document.getElementById('search').onclick=async()=>{
+  const q=document.getElementById('query').value.trim();if(!q)return;const results=document.getElementById('results');results.textContent='Searching Archive.org…';
+  try{const data=await call('/Search?q='+encodeURIComponent(q));results.innerHTML='';
+   data.forEach(item=>{const card=document.createElement('div');card.className='result';const title=document.createElement('h3');title.textContent=item.title||item.identifier;const info=document.createElement('p');info.className='muted';info.textContent=(item.creator||'Unknown artist')+' · '+(item.year||'year unknown')+' · '+item.identifier;const btn=document.createElement('button');btn.textContent='Import as STRM album';btn.onclick=async()=>{status.textContent='Importing '+title.textContent+'…';btn.disabled=true;try{const r=await call('/Import',{method:'POST',body:JSON.stringify({identifier:item.identifier})});status.textContent='Imported '+r.tracks.length+' tracks into '+r.folder+'. Scan the Jellyfin music library to refresh.';}catch(e){status.textContent='Import failed: '+e;btn.disabled=false;}};card.append(title,info,btn);results.appendChild(card);});if(!data.length)results.textContent='No results.';
+  }catch(e){results.textContent='Search failed: '+e;}
+ };
+ load();
+})();
+</script>
+</body></html>
