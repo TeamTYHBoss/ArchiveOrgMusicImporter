@@ -37,7 +37,7 @@ public sealed class ArchiveOrgController : ControllerBase
             ? "Jellyfin-ArchiveOrgMusicImporter/1.0"
             : configuration.UserAgent.Trim()[..Math.Min(configuration.UserAgent.Trim().Length, 200)];
         _plugin.UpdateConfiguration(configuration);
-        return NoContent();
+        return Ok(_plugin.Configuration);
     }
 
     [HttpGet("Search")]

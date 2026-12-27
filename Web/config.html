@@ -40,15 +40,14 @@
    const response=await ApiClient.ajax({
     url:ApiClient.getUrl(api+path),
     type:options.method||'GET',
-    data:options.body||undefined,
-    contentType:'application/json',
-    dataType:'json'
+    data:options.body,
+    contentType:options.body?'application/json':undefined
    });
    if(response instanceof Response){
     if(response.status===204) return null;
-    if(!response.ok) throw new Error((await response.text())||response.statusText);
-    if(response.status===204) return null;
-    return await response.json();
+    const text=await response.text();
+    if(!response.ok) throw new Error(text||('HTTP '+response.status+' '+response.statusText));
+    return text?JSON.parse(text):null;
    }
    return response;
   }catch(error){
@@ -57,7 +56,7 @@
     const detail=await error.text().catch(()=> '');
     throw new Error(detail||('HTTP '+error.status+' '+error.statusText));
    }
-   throw new Error(errorMessage(error));
+   throw error;
   }
  }
  async function load(){try{const c=await call('/Configuration');document.getElementById('musicRoot').value=c.musicRootPath||'';document.getElementById('artwork').checked=!!c.downloadArtwork;document.getElementById('userAgent').value=c.userAgent||'Jellyfin-ArchiveOrgMusicImporter/1.0';}catch(e){status.textContent='Could not load settings: '+errorMessage(e);}}
