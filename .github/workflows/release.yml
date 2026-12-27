@@ -1,0 +1,87 @@
+name: Build and publish Jellyfin plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore ArchiveOrgMusicImporter.csproj
+
+      - name: Build
+        run: dotnet build ArchiveOrgMusicImporter.csproj --configuration Release --no-restore
+
+      - name: Package plugin
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p package
+          cp "bin/Release/net10.0/Jellyfin.Plugin.ArchiveOrgMusicImporter.dll" package/
+          if [ -f "bin/Release/net10.0/Jellyfin.Plugin.ArchiveOrgMusicImporter.deps.json" ]; then
+            cp "bin/Release/net10.0/Jellyfin.Plugin.ArchiveOrgMusicImporter.deps.json" package/
+          fi
+          cd package
+          zip -9 "../ArchiveOrgMusicImporter_${VERSION}.zip" ./*
+          cd ..
+
+      - name: Generate Jellyfin repository manifest
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ZIP="ArchiveOrgMusicImporter_${VERSION}.zip"
+          CHECKSUM="$(md5sum "$ZIP" | awk '{print toupper($1)}')"
+          export VERSION CHECKSUM GITHUB_REPOSITORY
+          python3 - <<'PY'
+          import datetime, json, os
+          version = os.environ["VERSION"]
+          checksum = os.environ["CHECKSUM"]
+          repository = os.environ["GITHUB_REPOSITORY"]
+          owner = repository.split("/", 1)[0]
+          release_url = f"https://github.com/{repository}/releases/download/v{version}/ArchiveOrgMusicImporter_{version}.zip"
+          manifest = [{
+              "category": "General",
+              "guid": "8c7d6f62-8f9d-4df4-9b18-4f9d90bbdf2a",
+              "name": "Archive.org Music Importer",
+              "owner": owner,
+              "overview": "Search Internet Archive audio and import albums as STRM tracks.",
+              "description": "Creates STRM files for individual Internet Archive audio tracks, with album metadata and optional artwork.",
+              "versions": [{
+                  "version": version,
+                  "changelog": "Automated GitHub Actions release.",
+                  "targetAbi": "12.4.0.0",
+                  "sourceUrl": release_url,
+                  "checksum": checksum,
+                  "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+              }]
+          }]
+          with open("manifest.json", "w", encoding="utf-8") as output:
+              json.dump(manifest, output, indent=2)
+              output.write("\\n")
+          PY
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ArchiveOrgMusicImporter_*.zip
+          generate_release_notes: true
+
+      - name: Commit repository manifest
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Publish Jellyfin manifest for ${{ github.ref_name }}"
+          file_pattern: manifest.json
