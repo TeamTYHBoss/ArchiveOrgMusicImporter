@@ -71,7 +71,7 @@ jobs:
           }]
           with open("manifest.json", "w", encoding="utf-8") as output:
               json.dump(manifest, output, indent=2)
-              output.write("\\n")
+              output.write("\n")
           PY
 
       - name: Publish GitHub release
