@@ -40,10 +40,10 @@
   try{const data=await call('/Search?q='+encodeURIComponent(q));results.innerHTML='';
    data.forEach(item=>{const card=document.createElement('div');card.className='result';const title=document.createElement('h3');title.textContent=item.title||item.identifier;const info=document.createElement('p');info.className='muted';info.textContent=(item.creator||'Unknown artist')+' · '+(item.year||'year unknown')+' · '+item.identifier;const btn=document.createElement('button');btn.textContent='Import as STRM album';btn.onclick=async()=>{status.textContent='Importing '+title.textContent+'…';btn.disabled=true;try{const r=await call('/Import',{method:'POST',body:JSON.stringify({identifier:item.identifier})});status.textContent='Imported '+r.tracks.length+' tracks into '+r.folder+'. Scan the Jellyfin music library to refresh.';}catch(e){status.textContent='Import failed: '+e;btn.disabled=false;}};card.append(title,info,btn);results.appendChild(card);});if(!data.length)results.textContent='No results.';
   }catch(e){results.textContent='Search failed: '+e;}
- };
+      };
  load();
 })();
-  </div>
-</div>
 </script>
-</body></html>
+
+    </div>
+</div> 
